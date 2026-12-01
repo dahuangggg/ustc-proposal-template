@@ -36,3 +36,9 @@ tests/build/
 .research/checkpoints/
 .research/cache/
 .research/review/
+.research/build/
+*.synctex(busy)
+*.synctex.gz(busy)
+_minted/
+_minted-*/
+svg-inkscape/

@@ -23,6 +23,7 @@ prepare() { # 用例名
   dir="$build/$1"
   mkdir -p "$dir/fonts"
   cp "$root/main.tex" "$root/.latexmkrc" "$dir/"
+  if [ -d "$root/figures" ]; then ln -sfn "$root/figures" "$dir/figures"; fi
   ln -sf "$root/fonts/STXINGKA.ttf" "$dir/fonts/STXINGKA.ttf"
   link_font Simsun.ttc FandolSong-Regular.otf
   link_font SimHei.ttf FandolHei-Regular.otf

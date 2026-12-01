@@ -40,6 +40,14 @@ def table(rows, caption):
             + body + r"\end{tabular}\end{table}")
 
 
+def longtable(rows, caption):
+    body = "".join(rf"第 {i} 项 & 这一列用于测试跨页长表在固定列宽内的自动换行与续页重复表头效果 & {i}.0 \\\hline " for i in range(1, rows + 1))
+    return (r"\begin{longtable}{|l|>{\raggedright\arraybackslash}p{90mm}|c|}"
+            r"\caption{" + caption + r"}\\\hline 项目 & 说明 & 权重\\\hline \endfirsthead "
+            r"\contcaption{" + caption + r"}\\\hline 项目 & 说明 & 权重\\\hline \endhead "
+            + body + r"\end{longtable}")
+
+
 EQ = r"\begin{equation}p(y\mid x)=\frac{\exp\left(f_\theta(x,y)/\tau\right)}{\sum_{y'}\exp\left(f_\theta(x,y')/\tau\right)}\end{equation}"
 
 S2 = TAG + "\n  \\par\n  " + paras(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 4, 6, 7, 8, 9)
@@ -58,7 +66,7 @@ S4 = "\n  \\par\n  ".join([
     paras(3, 9, 4),
     figure("150mm", "借阅业务流程（超过当前页剩余空间）"),
     paras(5, 6, 8, 0, 1, 2, 7),
-    table(16, "实验设计（较长表格，放不下时整表换页）"),
+    longtable(16, "实验设计（跨页长表，自动分页并输出续表表头）"),
     paras(9, 4, 3),
 ])
 

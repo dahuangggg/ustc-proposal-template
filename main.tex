@@ -8,14 +8,14 @@
 
 % 页面设置与宏包
 \usepackage[paperwidth=184.03mm,paperheight=260.03mm,margin=0mm]{geometry}
-\usepackage{graphicx,tikz,amsmath,amssymb,framed,fancyhdr,url,etoolbox}
+\usepackage{graphicx,tikz,amsmath,amssymb,array,longtable,fancyhdr,url,etoolbox}
 \usepackage[backend=biber,style=gb7714-2015,sorting=none]{biblatex}
 \addbibresource{references.bib}
 % 边框内正文字号 10.5pt；ctex 默认再乘 1.3，实际行距约 15.4pt，与 Word 原表一致。
 \newcommand{\flowbodyfont}{\fontsize{10.5}{11.85}\selectfont}
 % 文献列表默认用 12pt，这里改成与边框内正文相同的字号和行距，并收紧条目间距。
 \renewcommand*{\bibfont}{\flowbodyfont}
-\setlength{\bibitemsep}{2pt}
+\setlength{\bibitemsep}{1.2pt}
 % 页码范围不在连字符处拆行。
 \DeclareFieldFormat*{pages}{\mbox{#1}}
 \defbibheading{proposalreferences}[\refname]{\par\medskip\noindent\textbf{#1}\par}
@@ -51,6 +51,8 @@
 \newcommand{\coverspacing}{\renewcommand{\CJKglue}{\hskip 0.04em\relax}}
 % 楷体：封面底部和“说明”页正文共用。
 \newcommand{\kaishuword}{\CJKfamily{kai}}
+% 图题与表题：宋体加粗，字号比正文小 1 磅（ustcthesis 研究生模板为正文 12 磅、图表标题 11 磅）。
+\newcommand{\captionfont}{\bfseries\fontsize{9.5}{10.75}\selectfont}
 
 % 基本页面样式
 \pagestyle{empty}
@@ -128,10 +130,12 @@
 \newlength{\fitsize}
 % \fitleading 为行距与字号之比；ctex 默认还会再乘 1.3，题目格高度有限，单独设为 1。
 \newcommand{\fitleading}{1.4}
+\newcommand{\fitparsetup}{}
+\tikzset{fitnode/.style={inner sep=0pt,outer sep=0pt,align=left}}
 \newcommand{\fitfont}{\fontsize{\the\fitsize}{\the\dimexpr\fitleading\fitsize\relax}\selectfont}
 % \fitshrink{宽}{高}{最小字号}{内容}：用与格子相同设置的 TikZ 节点试排，求出放得下的字号，结果存于 \fitsize。
 \newcommand{\fitshrink}[4]{%
-  \setbox0\hbox{\tikz\node[text width=#1,align=left,inner sep=0pt,outer sep=0pt]{\fitfont #4\par};}%
+  \setbox0\hbox{\tikz\node[fitnode,text width=#1]{\fitfont\fitparsetup #4\par};}%
   \let\next\relax
   \ifdim\dimexpr\ht0+\dp0\relax>#2 \ifdim\fitsize>#3
     \addtolength{\fitsize}{-.5pt}\def\next{\fitshrink{#1}{#2}{#3}{#4}}%
@@ -145,11 +149,13 @@
     \PackageWarningNoLine{kt}{#4内容过多，缩小字号后仍放不下格子，请精简}\fi
   \expandafter\xdef\csname fitsize@#1\endcsname{\the\fitsize}}
 \newcommand{\fituse}[1]{\setlength{\fitsize}{\csname fitsize@#1\endcsname}}
-% \fitcellleft{x}{y}{宽}{键名}{内容}：竖直居中的格子；\fitinside：从格子顶部开始排。
+% \fitcellleft{x}{y}{宽}{键名}{内容}：竖直居中的左对齐格子；\fitcellcenter：水平与竖直均居中；\fitinside：从格子顶部开始排。
 \newcommand{\fitcellleft}[5]{\fituse{#4}%
-  \node[anchor=west,text width=#3mm,align=left] at (#1,#2) {\fitfont #5\par};}
+  \node[fitnode,anchor=west,text width=#3mm] at (#1,#2) {\fitfont\fitparsetup #5\par};}
+\newcommand{\fitcellcenter}[5]{\fituse{#4}%
+  \node[fitnode,anchor=center,text width=#3mm] at (#1,#2) {\fitfont\fitparsetup #5\par};}
 \newcommand{\fitinside}[5]{\fituse{#4}%
-  \node[anchor=north west,text width=#3mm,align=left] at (#1,#2) {\fitfont #5\par};}
+  \node[fitnode,anchor=north west,text width=#3mm] at (#1,#2) {\fitfont\fitparsetup #5\par};}
 % \fitline{宽}{名称}{内容}：封面信息栏，单行放不下时从 22pt 起缩小（最小 12pt）。
 \newcommand{\fitlineshrink}[2]{%
   \sbox0{\fontsize{\the\fitsize}{\the\fitsize}\selectfont #2}%
@@ -185,116 +191,310 @@
     \addtolength{\covertitlesize}{-0.5pt}\let\next\covertitleshrink
   \fi\fi
   \next}
-% 正文边框补齐到页底：上一遍编译中若某节之后的标题被移到下一页，.aux 中会记下该页剩余的高度，
-% 本遍据此加长该节边框，使其延伸到页底。须在导言区定义，以便读入 .aux 时可用。
-\newcommand{\flowfillset}[2]{\expandafter\gdef\csname flowfill@#1\endcsname{#2}}
+% 正文边框数据读写（由 .aux 在多遍编译间同步各节边框的起止页码、纵坐标、页底拉伸与脚注位置）。
+% 须在导言区定义，以便读入 .aux 时可用。
+\newcounter{flowboxtotal}
+\newcounter{flowfootold}
+\newcounter{flowfootnew}
+\newcommand{\flowposset}[4]{%
+  \expandafter\gdef\csname flow@#1page@#2\endcsname{#3}%
+  \expandafter\gdef\csname flow@#1y@#2\endcsname{#4}%
+  \ifnum#2>\value{flowboxtotal}\setcounter{flowboxtotal}{#2}\fi}
+\newcommand{\flowstretchset}[2]{\expandafter\gdef\csname flowstretch@#1\endcsname{#2}}
+\newcommand{\flowfootset}[2]{%
+  \expandafter\gdef\csname flow@footy@#1\endcsname{#2}%
+  \stepcounter{flowfootold}}
 
-% ==================== 正文边框（二至七节） ====================
-% 标题前检查当前页剩余空间：不足以放下标题和约三行正文时换页，避免标题单独落在页底。
-% 空白模板中，四、六两节前的剩余空间不足此值，因而仍各自从新页开始，保持原表版式；
-% 前一节正文较长、在页面中部结束时，下一节直接接排，不留大片空白。
-% 标题被移到下一页时，上一节的边框延伸到页底，使页面底部整齐。
-% 因此换页时，把该页剩余高度记在上一节的边框名下，下一遍编译时由该边框补齐到页底。
+% ==================== 正文边框与跨页表格（二至七节） ====================
+% 采用顶级竖直模式 + XeTeX \pdfsavepos + shipout/background 绘制 0.3pt 外框：
+% 1. 原生支持 longtable 自动跨页断行，并配合 \contcaption 在续页自动打印“续表 X”及重复横表头；
+% 2. 脚注自然排在引用所在页底部，边框自动为脚注让出空间；
+% 3. 兼容 原表（保留原表最小留白）与 紧凑 两种模式，且杜绝跨页空框。
 \newlength{\flowneed}
 \setlength{\flowneed}{25mm}
 \newlength{\flowboxgap}
 \setlength{\flowboxgap}{5mm}% 边框到下一节标题的距离
-\newcounter{flowbox}
-\newlength{\flowextra}
-\newlength{\flowgap}
-% \flowrecord{补齐高度}：写入 .aux 供下一遍使用。补齐高度 = 剩余高度 + 本遍已补的高度，使多遍编译结果稳定；
-% 边框后的节间距在页底会被舍弃，可一并补入；预留 0.3pt，避免舍入误差使边框溢出到下一页。
-% 数值变化时提示需要再编译一遍。
-\newcommand{\flowrecord}[1]{%
-  \ifnum\value{flowbox}>0
-    \setlength{\flowgap}{#1}%
-    \ifdim\flowgap<0pt \setlength{\flowgap}{0pt}\fi
-    \immediate\write\csname @auxout\endcsname{\string\flowfillset{\theflowbox}{\the\flowgap}}%
-    \ifdim\dimexpr\flowgap-\flowextra\relax>.5pt \flowrerun\fi
-    \ifdim\dimexpr\flowextra-\flowgap\relax>.5pt \flowrerun\fi
-  \fi}
-\newcommand{\flowrerun}{\PackageWarningNoLine{kt}{Frame heights changed. Rerun to get cross-references right}}
-\newcommand{\flowheading}[1]{\par\penalty10000
-  \begingroup\dimen0=\pagegoal\advance\dimen0-\pagetotal
-  \advance\dimen0\flowextra\ifdim\dimen0<\flowneed \flowrecord{\dimexpr\dimen0+\flowboxgap-.3pt\relax}\newpage\else\flowrecord{0pt}\fi\endgroup
-  \noindent{\sffamily\fontsize{16}{19}\selectfont #1}\par\nopagebreak\vspace{1mm}}
-\newlength{\flowremaining}
-\newlength{\flowroom}
-\newsavebox{\flowmeasure}
+\newlength{\flowpadsep}
+\setlength{\flowpadsep}{2.1mm}% 边框线到正文内容的内边距
 \newlength{\flowcompactmin}
 \setlength{\flowcompactmin}{16mm}% 紧凑模式的最小高度，约三行正文
+\newcounter{flowbox}
+\newif\ifktflowbody
+\newif\ifktflowrerun
+\newlength{\flowtmpa}
+\newlength{\flowtmpb}
+\newlength{\flowtmpc}
+\newlength{\flowpad}
+
+\newcommand{\flowrerun}{%
+  \ifktflowrerun\else
+    \global\ktflowreruntrue
+    \PackageWarningNoLine{kt}{Frame heights changed. Rerun to get cross-references right}%
+  \fi}
+
 \AtBeginDocument{\ifdefstring{\boxlayout}{原表}{}{\ifdefstring{\boxlayout}{紧凑}{}{%
   \PackageWarningNoLine{kt}{无法识别的边框模式“\boxlayout”，可选项为：原表、紧凑；已按原表排版}}}}
-% 边框内不能放浮动体：把 figure、table 改为原地排版，\caption 照常编号（图 1、表 1）。
+
+% 边框内图表排版：
+% - 普通 figure、短 table 原地排版（不浮动），避免图表漂出所在章节边框；
+% - 跨页长表使用 longtable，配合 \contcaption{表题}\\ 在续页自动输出“续表 X　表题”与重复横表头。
 \makeatletter
-% 图表标题按中文习惯排为“图 1　标题”，不用冒号。
-\long\def\@makecaption#1#2{\vskip\abovecaptionskip{\centering\flowbodyfont #1\quad #2\par}\vskip\belowcaptionskip}
+% 图表标题按中文习惯排为“图 1　标题”“表 1　标题”，不用冒号。
+\long\def\@makecaption#1#2{\vskip\abovecaptionskip{\centering\captionfont #1\quad #2\par}\vskip\belowcaptionskip}
+% 让 longtable 的 \caption 与 \contcaption 同样按“表 1　标题”“续表 1　标题”无冒号格式排版。
+\def\LT@makecaption#1#2#3{%
+  \LT@mcol\LT@cols c{\hbox to\z@{\hss\parbox[t]\LTcapwidth{%
+    \centering\captionfont #1{#2\quad}#3\endgraf\vskip 3pt}%
+  \hss}}}
+% 续表标题命令：放在 longtable 的 \endhead 块内，写法与 \caption{表题}\\ 一致，不自增表号。
+\newcommand{\contcaption}[1]{%
+  \LT@mcol\LT@cols c{\hbox to\z@{\hss\parbox[t]\LTcapwidth{%
+    \centering\captionfont 续表~\thetable\quad #1\endgraf\vskip 3pt}%
+  \hss}}}
+% longtable 在表格起始处把 \@colroom 重置为整页高度，会忽略本页顶部已放置的浮动图，
+% 使之后的浮动图按错误的剩余高度排入，页面内容溢出页底。这里在表格起始后把 \@colroom
+% 改回与 \vsize 一致，并在表内换页后恢复为整页高度（减去表尾）。
+\let\kt@LT@start\LT@start
+\def\LT@start{\kt@LT@start\global\@colroom\vsize}
+% 表内换页时 longtable 不会处理被推迟的浮动图，图要等到表格结束才能排出。这里在换页后按标准流程
+% 把推迟的图排到新一页顶部（续表表头之上），再从可用高度中扣除表尾。图下至少留出四分之一页给
+% 续表表头和表行，留不出时这张图等表格结束后再排。
+\newcommand{\kt@LT@newpage}{%
+  \global\@mparbottom\z@\global\@textfloatsheight\z@
+  \begingroup\def\textfraction{0.25}\@floatplacement\@startcolumn
+  \@whilesw\if@fcolmade\fi{\@opcol\@startcolumn}\endgroup
+  \ifvoid\LT@foot\else\global\advance\@colroom-\ht\LT@foot\fi}
+\patchcmd{\LT@output}{\@outputpage\global\vsize\@colroom}{\@outputpage\kt@LT@newpage\global\vsize\@colroom}{}{\PackageWarningNoLine{kt}{longtable page-break patch failed}}
+\patchcmd{\LT@output}{\@outputpage\global\vsize\@colroom}{\@outputpage\kt@LT@newpage\global\vsize\@colroom}{}{}
+\setlength{\LTpre}{\medskipamount}
+\setlength{\LTpost}{\medskipamount}
+\setlength{\LTleft}{0pt plus 1fill}
+\setlength{\LTright}{0pt plus 1fill}
+% 表格只画横线：顶线与底线 1pt，表头线 0.6pt，行间线 0.3pt；列格式中不写竖线。
+\newdimen\ktdefaultrulewidth \ktdefaultrulewidth=\arrayrulewidth
+\newcommand{\kttablerule}[1]{\noalign{\global\arrayrulewidth=#1\relax}\hline\noalign{\global\arrayrulewidth=\ktdefaultrulewidth}}
+\newcommand{\tabletoprule}{\kttablerule{1pt}}
+\newcommand{\tableheadrule}{\kttablerule{0.6pt}}
+\newcommand{\tablerowrule}{\kttablerule{0.3pt}}
+\newcommand{\tablebottomrule}{\kttablerule{1pt}}
+\AtBeginDocument{\setlength{\LTcapwidth}{\linewidth}}
+
 \interfootnotelinepenalty=10000
 \long\def\@makefntext#1{\parindent\z@\hangindent1.5em\noindent\hb@xt@1.5em{\@makefnmark\hss}\fontsize{9}{10.2}\selectfont #1}
-% framed 默认让页中开始的分段按自然高度收尾；这里让所有分段都撑到页底，内容靠上。
-\renewcommand{\FrameHeightAdjust}{\topskip}
-\patchcmd{\fb@put@frame}{\dimen@ii\ht\tw@}{\dimen@ii\dimen@}{}{\PackageError{kt}{framed patch 1 failed}{}}
-\patchcmd{\fb@put@frame}{\else\egroup\fb@resto@set\ifvoid\@tempboxa}{\else\vfil\egroup\fb@resto@set\ifvoid\@tempboxa}{}{\PackageError{kt}{framed patch 2 failed}{}}
-% 图表连同标题装成一个无深度的整块：framed 分页时只看盒子高度，表格默认按中线对齐，下半截会被漏算而冲出页面。
-\newsavebox{\flowfloatbox}
-\newcommand{\flowfloatbegin}[1]{\par\addvspace{\medskipamount}\begin{lrbox}{\flowfloatbox}\begin{minipage}{\linewidth}\centering\def\@captype{#1}}
-\newcommand{\flowfloatend}{\end{minipage}\end{lrbox}\noindent\raisebox{\depth}{\usebox{\flowfloatbox}}\par\addvspace{\medskipamount}}
+% 记录每页脚注横线的精确纵坐标，以便边框底边为脚注留出清晰间距。
+\newcommand{\flowwritefoot}{%
+  \if@filesw
+    \write\@auxout{\string\flowfootset{\number\c@page}{\number\pdflastypos}}%
+  \fi}
+\let\kt@orig@footnoterule\footnoterule
+\renewcommand{\footnoterule}{%
+  \ifktflowbody
+    \nointerlineskip
+    \vbox to 0pt{\vss\hbox{\pdfsavepos\flowwritefoot}}%
+  \fi
+  \kt@orig@footnoterule}
 % \subheading{标题}：边框内的小节标题，顶格加粗，不与下文分页。
 \newcommand{\subheading}[1]{\par\noindent\textbf{#1}\par\nopagebreak}
+% 覆盖正文框内的 figure / table 为原地不浮动盒子。
+\def\kt@figH{H}
+% 记录各标签在正文中首次被引用的页码，以及图号与标签的对应，写入 .aux 供下一遍编译使用。
+\newcommand{\kt@firstref}[2]{\ifcsname kt@firstref@#1\endcsname\else\expandafter\gdef\csname kt@firstref@#1\endcsname{#2}\fi}
+\newcommand{\kt@figlabel}[2]{\expandafter\gdef\csname kt@figlabel@#1\endcsname{#2}}
+% 在图的盒子内部记录“图号 -> 标签”。必须放在盒子打开之后：amsmath 会在 \@parboxrestore 中把 \label 还原。
+\newcommand{\kt@hookfiglabel}{\let\kt@origlabel\label
+  \def\label##1{\kt@origlabel{##1}\if@filesw\immediate\write\@auxout{\string\kt@figlabel{\thefigure}{##1}}\fi}}
+% 挂在 \@setref 上（\ref 在各版本内核中最终都调用它），不改动 \ref 本身。
+\let\kt@setref\@setref
+\def\@setref#1#2#3{\kt@setref{#1}{#2}{#3}%
+  \ifcsname kt@refseen@#3\endcsname\else
+    \expandafter\gdef\csname kt@refseen@#3\endcsname{}%
+    \if@filesw\protected@write\@auxout{}{\string\kt@firstref{#3}{\thepage}}\fi
+  \fi}
+% 图题与图片下沿的间距（默认 10pt 偏大）。
+\setlength{\abovecaptionskip}{2pt}
+\renewcommand{\topfraction}{0.92}\renewcommand{\bottomfraction}{0.92}\renewcommand{\textfraction}{0.05}\renewcommand{\floatpagefraction}{0.92}
+\setcounter{topnumber}{1}\setcounter{totalnumber}{3}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}\setlength{\floatsep}{8pt plus 2pt minus 2pt}
 \newcommand{\flowfloats}{%
-  \renewenvironment{figure}[1][]{\flowfloatbegin{figure}}{\flowfloatend}%
-  \renewenvironment{table}[1][]{\flowfloatbegin{table}}{\flowfloatend}%
+  % 图：默认可后移（当前页放得下则原地排，放不下则移到下一页顶部，后文先补上来）；写成 \begin{figure}[H] 时固定在原位。
+  \renewenvironment{figure}[1][]{%
+    \def\kt@figpos{##1}%
+    \ifx\kt@figpos\kt@figH
+      \par\addvspace{\medskipamount}\noindent\begin{minipage}{\linewidth}\centering\def\@captype{figure}\kt@hookfiglabel
+    \else
+      % 每页顶部至多排一张推迟的图（topnumber 为 1），不把两张图并排在页顶。
+      \def\kt@figpos{ht}%
+      \edef\kt@tmp{\noexpand\@xfloat{figure}[\kt@figpos]}\kt@tmp\kt@hookfiglabel\centering
+    \fi}{%
+    \ifx\kt@figpos\kt@figH \end{minipage}\par\addvspace{\medskipamount}\else \end@float \fi}%
+  \renewenvironment{table}[1][]{\par\addvspace{\medskipamount}\noindent\begin{minipage}{\linewidth}\centering\def\@captype{table}}{\end{minipage}\par\addvspace{\medskipamount}}%
   \def\@listi{\leftmargin\leftmargini \parsep\z@ \topsep 2pt \itemsep\z@}}
-\makeatother
-% 试排正文以测量高度时会让计数器多走一遍：试排前后保存并恢复，避免图表、脚注编号跳号。
-\newcommand{\flowsavecounters}{\edef\flowrestorecounters{%
-  \noexpand\setcounter{figure}{\the\value{figure}}\noexpand\setcounter{table}{\the\value{table}}%
-  \noexpand\setcounter{footnote}{\the\value{footnote}}\noexpand\setcounter{equation}{\the\value{equation}}}}
-% 边框内的脚注会丢失：框内只排脚注编号并暂存脚注内容，边框结束后统一输出到页面底部。
-\newtoks\flownotes
-\newcommand{\flownotesetup}{\renewcommand{\footnote}[1]{\footnotemark
-  \begingroup\edef\x{\endgroup\global\flownotes{\the\flownotes
-    \noexpand\footnotetext[\the\value{footnote}]{\unexpanded{##1}}}}\x}}
-\newcommand{\flownotesflush}{\the\flownotes\global\flownotes{}}
-\newcommand{\flowbox}[2]{%
-  \setlength{\FrameRule}{0.3pt}\setlength{\FrameSep}{2mm}\setlength{\topsep}{0pt}\setlength{\partopsep}{0pt}%
-  % 以空白模板的留白为最小高度；正文超出时由 framed 自动分页。
-  \stepcounter{flowbox}%
-  \setlength{\flowextra}{0pt}%
-  \ifcsname flowfill@\theflowbox\endcsname
-    \setlength{\flowextra}{\csname flowfill@\theflowbox\endcsname}%
-  \fi
-  % 紧凑模式：边框贴合内容，只保留约三行的最小高度。
-  \ifdefstring{\boxlayout}{紧凑}{\setlength{\flowremaining}{\flowcompactmin}}{\setlength{\flowremaining}{#2}}%
-  \flowsavecounters
-  \sbox{\flowmeasure}{\begin{minipage}{\dimexpr\linewidth-2\FrameSep-2\FrameRule\relax}%
-    \flowfloats\renewcommand{\footnote}[1]{\footnotemark}\flowbodyfont\setlength{\parindent}{2em}#1\par\end{minipage}}%
-  \flowrestorecounters
-  \addtolength{\flowremaining}{-\ht\flowmeasure}%
-  \addtolength{\flowremaining}{-\dp\flowmeasure}%
-  % 当前页放不下整个框、但放得下正文时，留白只填到页底，避免空白边框溢出到下一页。
-  % \penalty10000 不允许断页，仅促使 TeX 先把标题计入当前页，使 \pagetotal 为最新值。
-  \par\penalty10000
-  \ifdim\pagegoal<\maxdimen
-    \setlength{\flowroom}{\dimexpr\pagegoal-\pagetotal-\flowboxgap-2\FrameSep-2\FrameRule-12pt\relax}%
-    \ifdim\dimexpr\ht\flowmeasure+\dp\flowmeasure+\flowremaining\relax>\flowroom
-      \ifdim\dimexpr\ht\flowmeasure+\dp\flowmeasure\relax<\flowroom
-        \setlength{\flowremaining}{\dimexpr\flowroom-\ht\flowmeasure-\dp\flowmeasure\relax}%
+
+% 延迟写入起止页码与纵坐标：#1/#2 在排版期展开，页码与 \pdflastypos 推迟到页面 shipout 时展开。
+\newcommand{\flowwritepos}[2]{%
+  \if@filesw
+    \begingroup
+      \edef\kt@tmp{\write\@auxout{\string\flowposset{#1}{#2}{\noexpand\number\noexpand\c@page}{\noexpand\number\noexpand\pdflastypos}}}%
+      \kt@tmp
+    \endgroup
+  \fi}
+
+% 获取第 #1 页的边框最底纵坐标（无脚注为 20mm，有脚注时落在脚注横线上方 3.5mm 处），结果存入 \flowtmpc。
+\newcommand{\flowpagebot}[1]{%
+  \ifcsname flow@footy@#1\endcsname
+    \setlength{\flowtmpc}{\dimexpr\csname flow@footy@#1\endcsname sp + 3.5mm\relax}%
+    \ifdim\flowtmpc<20mm \setlength{\flowtmpc}{20mm}\fi
+  \else
+    \setlength{\flowtmpc}{20mm}%
+  \fi}
+
+% 标题前检查当前页剩余空间：不足以放下标题和约三行正文时换页，并将上一节边框拉齐至页底。
+\newcommand{\flowheading}[1]{\par\penalty10000
+  \begingroup
+    \ifnum\value{flowbox}>0
+      \dimen0=\dimexpr\pagegoal-\pagetotal\relax
+      \ifdim\dimen0<\flowneed
+        \if@filesw\immediate\write\@auxout{\string\flowstretchset{\theflowbox}{1}}\fi
+        \newpage
       \else
-        % 正文本身就要跨页时不再补留白，避免空白被推到下一页形成空框。
-        \setlength{\flowremaining}{0pt}%
+        \if@filesw\immediate\write\@auxout{\string\flowstretchset{\theflowbox}{0}}\fi
+      \fi
+    \fi
+  \endgroup
+  \noindent\hspace*{-2.1mm}{\sffamily\fontsize{16}{19}\selectfont #1}\par\nopagebreak\vspace{1mm}}
+
+% 正文边框环境：#1 为正文内容，#2 为“原表”模式最小内容高度。
+\newcommand{\flowbox}[2]{%
+  \stepcounter{flowbox}%
+  % 依据上一遍记录的自然内容高度（start_y 到 nat_y）直接计算本遍留白补齐高度，避免多遍震荡。
+  \setlength{\flowpad}{0pt}%
+  \ifcsname flow@startpage@\theflowbox\endcsname
+    \ifcsname flow@natpage@\theflowbox\endcsname
+      \ifnum\csname flow@startpage@\theflowbox\endcsname=\csname flow@natpage@\theflowbox\endcsname
+        \ifdefstring{\boxlayout}{紧凑}{\setlength{\flowtmpb}{\flowcompactmin}}{\setlength{\flowtmpb}{#2}}%
+        % 自然内容高度 H = start_y - nat_y - 2.1mm
+        \setlength{\flowtmpa}{\dimexpr\csname flow@starty@\theflowbox\endcsname sp - \csname flow@naty@\theflowbox\endcsname sp - \flowpadsep\relax}%
+        % 当前页从起点到页底边框的最大可用内容高度（留出上下内边距与 0.8mm 防溢出余量）
+        \flowpagebot{\csname flow@startpage@\theflowbox\endcsname}%
+        \setlength{\flowtmpc}{\dimexpr\csname flow@starty@\theflowbox\endcsname sp - \flowtmpc - 2\flowpadsep - 0.8mm\relax}%
+        \ifdim\flowtmpb>\flowtmpc \setlength{\flowtmpb}{\flowtmpc}\fi
+        \setlength{\flowpad}{\dimexpr\flowtmpb - \flowtmpa\relax}%
+        \ifdim\flowpad<0pt \setlength{\flowpad}{0pt}\fi
       \fi
     \fi
   \fi
-  % 补齐到页底的高度加在留白之后（正文已超过最小高度时，从正文末尾起算）。
-  \ifdim\flowextra>0pt
-    \ifdim\flowremaining<0pt \setlength{\flowremaining}{0pt}\fi
-    \addtolength{\flowremaining}{\flowextra}%
-  \fi
-  % 允许段落拆到两页，使页底排满；边框下沿由 framed 补丁对齐到页底。
-  \begin{framed}\flowfloats\flownotesetup\clubpenalty=0 \widowpenalty=0 \flowbodyfont\setlength{\parindent}{2em}#1\par
-  \ifdim\flowremaining>0pt\vspace*{\flowremaining}\fi
-  \end{framed}\flownotesflush\vspace{\flowboxgap}}
+  % 起点锚点（0pt 高，紧随标题之后不可分页）
+  \par\nopagebreak\nointerlineskip
+  \vbox to 0pt{\vss\hbox{\pdfsavepos\flowwritepos{start}{\theflowbox}}}%
+  \nopagebreak\vspace*{\flowpadsep}\nopagebreak
+  % 顶级竖直模式排版正文（支持 longtable 自动跨页与当前页脚注）
+  \begingroup
+    \flowfloats
+    \clubpenalty=0 \widowpenalty=0
+    \@endparpenalty=0 % 列表结束处不鼓励分页，避免节末的边框终点被单独挤到下一页
+    \brokenpenalty=10000 % 不把被连字符拆开的英文词分在两页
+    \flowbodyfont\setlength{\parindent}{2em}%
+    \setlength{\LTcapwidth}{\linewidth}%
+    \nointerlineskip
+    #1\par
+  \endgroup
+  \removelastskip % 抵消节末列表或表格留下的间距，使终点锚点紧跟最后一行
+  % 自然内容终点锚点（用于测量不含补齐留白的自然内容高度）
+  \nopagebreak\nointerlineskip
+  \vbox to 0pt{\hbox{\pdfsavepos\flowwritepos{nat}{\theflowbox}}\vss}%
+  % 如需补齐最小高度，在此插入留白
+  \ifdim\flowpad>0pt\nopagebreak\vspace*{\flowpad}\fi
+  % 边框终点锚点（0pt 高，紧贴末行或留白之后绝不单独跨页）
+  \nopagebreak\nointerlineskip
+  \vbox to 0pt{\hbox{\pdfsavepos\flowwritepos{end}{\theflowbox}}\vss}%
+  \vspace{\dimexpr\flowpadsep+\flowboxgap\relax}}
+
+% 文档结束重读 .aux 时检查所有坐标、拉伸标记与脚注位置是否已收敛。
+\newcommand{\kt@checkdim}[2]{%
+  \ifdim\dimexpr#1sp-#2sp\relax>.5pt \flowrerun\fi
+  \ifdim\dimexpr#2sp-#1sp\relax>.5pt \flowrerun\fi}
+\AtEndDocument{%
+  \renewcommand{\flowposset}[4]{%
+    \ifcsname flow@#1page@#2\endcsname
+      \ifnum#3=\csname flow@#1page@#2\endcsname
+        \kt@checkdim{#4}{\csname flow@#1y@#2\endcsname}%
+      \else\flowrerun\fi
+    \else\flowrerun\fi}%
+  \renewcommand{\flowstretchset}[2]{%
+    \ifcsname flowstretch@#1\endcsname
+      \ifnum#2=\csname flowstretch@#1\endcsname\else\flowrerun\fi
+    \else\flowrerun\fi}%
+  \renewcommand{\flowfootset}[2]{%
+    \stepcounter{flowfootnew}%
+    \ifcsname flow@footy@#1\endcsname
+      \kt@checkdim{#2}{\csname flow@footy@#1\endcsname}%
+    \else\flowrerun\fi}%
+  \AddToHook{enddocument/afteraux}{%
+    \ifnum\value{flowfootnew}=\value{flowfootold}\else\flowrerun\fi}}
+
+% 页面背景钩子：在每页 shipout 时绘制落在本页上的所有章节外框（0.3pt 闭合矩形）。
+\newcount\kt@fb@idx
+\newcount\kt@fb@next
+\AddToHook{shipout/background}{%
+  \ifktflowbody
+    \flowpagebot{\the\value{page}}% \flowtmpc = 本页边框最底纵坐标
+    \kt@fb@idx=1\relax
+    \loop\ifnum\kt@fb@idx<\numexpr\value{flowboxtotal}+1\relax
+      \edef\kt@k{\the\kt@fb@idx}%
+      \ifcsname flow@startpage@\kt@k\endcsname
+        \ifcsname flow@endpage@\kt@k\endcsname
+          \ifnum\value{page}<\csname flow@startpage@\kt@k\endcsname\else
+            \ifnum\value{page}>\csname flow@endpage@\kt@k\endcsname\else
+              % 若跨页终点锚点无正文内容而意外落在续页最顶（>= 240mm），跳过绘制避免空框
+              \@tempswatrue
+              \ifnum\value{page}=\csname flow@endpage@\kt@k\endcsname
+                \ifnum\value{page}>\csname flow@startpage@\kt@k\endcsname
+                  \ifdim\csname flow@endy@\kt@k\endcsname sp>240mm \@tempswafalse\fi
+                \fi
+              \fi
+              \if@tempswa
+                % 计算本页边框上沿（起点页取 start_y，续页取 260.03-17 = 243.03mm）
+                \ifnum\value{page}=\csname flow@startpage@\kt@k\endcsname
+                  \setlength{\flowtmpa}{\csname flow@starty@\kt@k\endcsname sp}%
+                  \ifdim\flowtmpa>243.03mm \setlength{\flowtmpa}{243.03mm}\fi
+                \else
+                  \setlength{\flowtmpa}{243.03mm}%
+                \fi
+                % 计算本页边框下沿（终点页默认取 end_y - 2.1mm；若需拉齐页底则取 \flowtmpc）
+                \ifnum\value{page}=\csname flow@endpage@\kt@k\endcsname
+                  \setlength{\flowtmpb}{\dimexpr\csname flow@endy@\kt@k\endcsname sp - \flowpadsep\relax}%
+                  \ifcsname flowstretch@\kt@k\endcsname
+                    \ifnum\csname flowstretch@\kt@k\endcsname=1
+                      \setlength{\flowtmpb}{\flowtmpc}%
+                    \fi
+                  \fi
+                  % 若本节末段已逼近页底且下一节已换至下一页，亦将底边拉齐至 \flowtmpc
+                  \kt@fb@next=\kt@fb@idx\advance\kt@fb@next by 1\relax
+                  \ifcsname flow@startpage@\the\kt@fb@next\endcsname
+                    \ifnum\csname flow@startpage@\the\kt@fb@next\endcsname>\value{page}
+                      \ifdim\dimexpr\flowtmpb-\flowtmpc\relax<10mm \setlength{\flowtmpb}{\flowtmpc}\fi
+                    \fi
+                  \fi
+                  \ifdim\flowtmpb<\flowtmpc \setlength{\flowtmpb}{\flowtmpc}\fi
+                \else
+                  \setlength{\flowtmpb}{\flowtmpc}%
+                \fi
+                % 仅当上沿高于下沿时绘制闭合矩形，坐标相对纸张左下角 (0,0)
+                \ifdim\flowtmpa>\flowtmpb
+                  \put(16mm,\dimexpr\flowtmpb-\paperheight\relax){%
+                    \begin{tikzpicture}[overlay]
+                      \draw[ktrule] (0,0) rectangle (152.03mm,\dimexpr\flowtmpa-\flowtmpb\relax);
+                    \end{tikzpicture}}%
+                \fi
+              \fi
+            \fi
+          \fi
+        \fi
+      \fi
+      \advance\kt@fb@idx by 1\relax
+    \repeat
+  \fi}
+\makeatother
 
 % ==================== 签名区 ====================
 % \signrow{栏目名}{签名图片}：未填图片时为空白横线；填写后图片居中置于横线上方，
@@ -376,25 +576,34 @@
   成果开题报告。\par}
 \pageend
 % ==================== 一、简况 ====================
-% 外框与合并单元格按 Word 参照页定位。
+% 外框与合并单元格按 Word 参照页定位；摘要、关键词与选题来源行高经优化以留足摘要排版空间。
 % 先算好各固定格子的字号（内容放不下时自动缩小）。
 \renewcommand{\fitleading}{1}
+\tikzset{fitnode/.style={inner sep=0pt,outer sep=0pt,align=left}}
+\renewcommand{\fitparsetup}{}
 \fitprepare{cntitle}{110mm}{10.5mm}{简况表中文题目}{\reporttitle}
 \fitprepare{entitle}{110mm}{10.5mm}{简况表英文题目}{\englishtitle}
-\renewcommand{\fitleading}{1.4}
-\fitprepare{abstract}{135mm}{55mm}{摘要}{\abstracttext}
-\fitprepare{cnkey}{120mm}{6.5mm}{中文关键词}{\keywords}
-\fitprepare{enkey}{120mm}{6.5mm}{英文关键词}{\englishkeywords}
-\fitprepare{source}{146mm}{24mm}{选题来源}{\sourceoftopic}
+\tikzset{fitnode/.style={inner sep=0pt,outer sep=0pt,align=center}}
+\fitprepare{cnkey}{122mm}{6.5mm}{中文关键词}{\keywords}
+\fitprepare{enkey}{122mm}{6.5mm}{英文关键词}{\englishkeywords}
+\renewcommand{\fitleading}{1.13}
+\tikzset{fitnode/.style={inner sep=0pt,outer sep=0pt,align=justify}}
+\renewcommand{\fitparsetup}{\setlength{\parindent}{2em}\indent}
+\fitprepare{abstract}{136mm}{66.5mm}{摘要}{\abstracttext}
+\ifdim\dimexpr\ht0+\dp0\relax>66.5mm\else\ifdim\fitsize<10pt
+  \PackageWarningNoLine{kt}{摘要内容较多，字号已自动缩小为 \the\fitsize，建议精简摘要}%
+\fi\fi
+\renewcommand{\fitparsetup}{}
+\fitprepare{source}{146mm}{16mm}{选题来源}{\sourceoftopic}
 \pagebegin
 \ktheading{15}{17}{一、简况}
 % 表格外框和分割线
 \ktborder{13.5}{27}{157}{214}
-\foreach \y in {56,81,108,131,214} {\draw[ktrule] (13.5,\y)--(170.5,\y);}
-\draw[ktrule] (20.3,41)--(170.5,41) (20.3,189)--(170.5,189);
+\foreach \y in {56,81,108,131,222} {\draw[ktrule] (13.5,\y)--(170.5,\y);}
+\draw[ktrule] (20.3,41)--(170.5,41) (20.3,201)--(170.5,201);
 \draw[ktrule] (20.3,27)--(20.3,56) (39.8,27)--(39.8,56) (69.8,27)--(69.8,41) (94.7,27)--(94.7,41) (134,27)--(134,41) (151,27)--(151,41);
 \draw[ktrule] (30,56)--(30,131) (53.5,108)--(53.5,131) (30,119.5)--(170.5,119.5);
-\draw[ktrule] (20.3,131)--(20.3,241) (30,131)--(30,214) (30,200)--(170.5,200) (43.5,200)--(43.5,214) (30,207)--(170.5,207);
+\draw[ktrule] (20.3,131)--(20.3,241) (30,131)--(30,222) (30,208)--(170.5,208) (43.5,208)--(43.5,222) (30,215)--(170.5,215);
 
 % 研究生信息与培养方式
 \cellcenter{16.9}{41.5}{5}{\sffamily\bfseries\cellfont 研\\究\\生\\简\\况}
@@ -421,26 +630,38 @@
 \cellcenter{41.75}{113.75}{20}{\cellfont 中\quad 文}
 \cellcenter{41.75}{125.25}{20}{\cellfont 英\quad 文}
 \renewcommand{\fitleading}{1}
+\tikzset{fitnode/.style={inner sep=0pt,outer sep=0pt,align=left}}
+\renewcommand{\fitparsetup}{}
 \fitcellleft{55.5}{113.75}{110}{cntitle}{\reporttitle}\fitcellleft{55.5}{125.25}{110}{entitle}{\englishtitle}
-\renewcommand{\fitleading}{1.4}
-\cellcenter{16.9}{172.5}{5}{\sffamily\bfseries\fontsize{10}{10}\selectfont 学\\位\\申\\请\\成\\果\\摘\\要\\和\\关\\键\\词}
-\cellcenter{25}{160}{8}{\fontsize{10}{14}\selectfont 摘\\要}
-\fitinside{32}{133}{135}{abstract}{\abstracttext}
-\cellcenter{25}{201.5}{8}{\cellfont 关\\键\\词}
-\cellcenter{36.75}{203.5}{10}{中文}\cellcenter{36.75}{210.5}{10}{英文}
-\cellleft{32}{194.5}{136}{关键词数量三至五个，主题词之间空一格（英文用“/ ”分隔）}
-\fitcellleft{45.5}{203.5}{120}{cnkey}{\keywords}\fitcellleft{45.5}{210.5}{120}{enkey}{\englishkeywords}
+\cellcenter{16.9}{176.5}{5}{\sffamily\bfseries\fontsize{10}{10}\selectfont 学\\位\\申\\请\\成\\果\\摘\\要\\和\\关\\键\\词}
+\cellcenter{25}{166}{8}{\fontsize{10}{14}\selectfont 摘\\要}
+\renewcommand{\fitleading}{1.13}
+\tikzset{fitnode/.style={inner sep=0pt,outer sep=0pt,align=justify}}
+\renewcommand{\fitparsetup}{\setlength{\parindent}{2em}\indent}
+\fitinside{32}{132.8}{136}{abstract}{\abstracttext}
+\cellcenter{25}{211.5}{8}{\cellfont 关\\键\\词}
+\cellleft{32}{204.5}{136}{关键词数量三至五个，主题词之间空一格（英文用“ / ”分隔）}
+\cellcenter{36.75}{211.5}{10}{中文}\cellcenter{36.75}{218.5}{10}{英文}
+\renewcommand{\fitleading}{1}
+\tikzset{fitnode/.style={inner sep=0pt,outer sep=0pt,align=center}}
+\renewcommand{\fitparsetup}{}
+\fitcellcenter{107}{211.5}{122}{cnkey}{\keywords}\fitcellcenter{107}{218.5}{122}{enkey}{\englishkeywords}
 
 % 选题来源
-\cellcenter{17}{227.5}{5}{\sffamily\bfseries\cellfont 选\\题\\来\\源}
-\fitinside{22.3}{216}{146}{source}{\sourceoftopic}
+\cellcenter{17}{231.5}{5}{\sffamily\bfseries\fontsize{10}{10}\selectfont 选\\题\\来\\源}
+\renewcommand{\fitleading}{1.13}
+\tikzset{fitnode/.style={inner sep=0pt,outer sep=0pt,align=justify}}
+\renewcommand{\fitparsetup}{}
+\fitinside{22.3}{224.2}{146}{source}{\sourceoftopic}
 \ktpagenum{1}\pageend
 % ==================== 二至七、报告正文 ====================
-% 正文以可分页边框排版；宏内可使用 \par 分段。
+% 正文以可分页边框排版；宏内可使用 \par 分段，支持 longtable 自动跨页续表。
 % 空白时保留与原表近似的留白；填入内容后边框随文字跨页。
-\newgeometry{left=16mm,right=16mm,top=17mm,bottom=20mm}
+\newgeometry{left=18.1mm,right=18.1mm,top=19.1mm,bottom=22.1mm,footskip=10.5mm}
+\setlength{\skip\footins}{6mm plus 2pt minus 1pt}
 \pagestyle{fancy}\fancyhf{}\fancyfoot[C]{\fontsize{9}{11}\selectfont\thepage}\renewcommand{\headrulewidth}{0pt}
 \setcounter{page}{2}
+\ktflowbodytrue
 
 % 二、选题依据
 \flowheading{二、选题依据}
@@ -473,5 +694,5 @@
 \signrow{校内导师（主导师）签名：}{\supervisorsignature}\\
 \signrow{实践导师签名：}{\practicesignature}\\[-13.2pt]
 \makebox[\linewidth][r]{\signdatefield}
-\end{minipage}
+\end{minipage}\hspace*{-2.1mm}
 \end{document}
