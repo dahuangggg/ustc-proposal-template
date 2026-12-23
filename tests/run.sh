@@ -2,7 +2,7 @@
 # 回归测试：分别用仓库里的 content.tex（blank）及压力文档的干净版和标注版编译 main.tex。
 # 用法：sh tests/run.sh        编译结果在 tests/build/<用例>/main.pdf
 # 编译出错、日志中出现模板警告（Package kt Warning）或内容冲出页面（Overfull \vbox）时判为失败。
-# 本机和 fonts/ 都没有宋体、黑体、楷体、Times New Roman 时，用 TeX Live 自带的 Fandol 和
+# 本机和 fonts/ 都没有宋体、黑体、楷体、Times New Roman 时，用 tests/fandol/ 中的 Fandol 和 TeX Live 的
 # TeX Gyre Termes 顶替，只为让编译通过（例如在 CI 上），版面与正式字体会有出入。
 # 设置 KT_TEST_SUBSTITUTE=1 可强制使用顶替字体。
 set -eu
@@ -14,7 +14,11 @@ link_font() { # 目标文件名 顶替字体
   if [ -z "${KT_TEST_SUBSTITUTE:-}" ] && [ -e "$root/fonts/$1" ]; then
     ln -sf "$root/fonts/$1" "$dir/fonts/$1"
   else
-    sub=$(kpsewhich "$2" || true)
+    if [ -f "$root/tests/fandol/$2" ]; then
+      sub="$root/tests/fandol/$2"
+    else
+      sub=$(kpsewhich "$2" || true)
+    fi
     if [ -n "$sub" ]; then
       # 保留 OTF 原始扩展名，避免 XeTeX 把替代字体当作 TTC 字体集合加载。
       ln -sf "$sub" "$dir/fonts/$2"

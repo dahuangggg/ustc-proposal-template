@@ -235,7 +235,9 @@ sh tests/run.sh
 
 脚本会编译当前的 `content.tex`，再编译压力文档的干净版和标注版。压力文档包含图表、公式、列表、脚注、长网址及虚构文献。脚本检查模板警告、页底溢出、跨页表格和延后插图的顺序，并比较两版页数和关键位置。结果在 `tests/build/<用例>/main.pdf`。需要 `latexmk` 和 Python 3。
 
-本机和 `fonts/` 中都没有宋体、黑体、楷体、Times New Roman 时，脚本会用 TeX Live 自带的 Fandol 和 TeX Gyre Termes 字体顶替，只为让编译通过，版面与正式字体会有出入。推送到 GitHub 后，`.github/workflows/build.yml` 会用这种方式自动运行同一脚本。
+本机和 `fonts/` 中都没有宋体、黑体、楷体、Times New Roman 时，脚本会用仓库中 [Fandol](tests/fandol/) 的宋体、黑体和楷体，以及 TeX Live 提供的 TeX Gyre Termes 进行测试。替代字体只用于回归测试，版面与正式字体会有出入。推送到 GitHub 后，`.github/workflows/build.yml` 会用这种方式自动运行同一脚本。
+
+测试用的三个 OTF 文件取自 [CTAN 的 Fandol 归档](https://ctan.org/pkg/fandol)，保留了原始字体文件、[作者说明](tests/fandol/README)和[许可证](tests/fandol/COPYING)。
 
 ## 反馈问题
 
