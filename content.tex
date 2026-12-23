@@ -48,14 +48,22 @@
 % 边框高度：原表 = 按原表留出填写空间，适合打印后手写补充。
 %           紧凑 = 边框贴合内容，各节依次接排，适合电子版提交。
 \newcommand{\boxlayout}{原表}
+% 标注版填“是”，定稿填“否”。正文用 \rev{1}{改动内容}，无编号改动用 \revplain{改动内容}。
+\newcommand{\showrevisions}{否}
 % 在各命令的花括号内填写内容，段落之间可用 \par。
 % 第二至第七节的边框可随内容自动跨页。
 % 插图：\begin{figure}\centering\includegraphics[width=0.8\linewidth]{图片文件}\caption{图题}\end{figure}
-%       图片文件需一并上传；图会排在写的位置（不浮动），当前页放不下时整张移到下一页。
+%       默认允许后移，固定位置用 \begin{figure}[H]。
 % 表格：\begin{table}\caption{表题}\begin{tabular}{|l|l|}...\end{tabular}\end{table}
+% 跨页表格示例（表头只写一次，续页自动重复）：
+% \begin{reporttable}{L{30mm}L{105mm}}
+%   \tableheader{进度安排}{tab:plan}{阶段 & 任务}
+%   第一阶段 & 文献调研 \\ \tablerowrule
+%   第二阶段 & 系统设计 \\
+% \end{reporttable}
 % 网址：写成 \url{https://...}，过长时会自动断行；网址中的 % 和 # 需写成 \% 和 \#。
-% 脚注：可直接用 \footnote{...}，脚注内容排在该节边框结束的那一页底部。
-% 小节标题：写成 \subheading{（一）小节名称}，顶格加粗，不会单独留在页底。
+% 脚注：可直接用 \footnote{...}，脚注排在引用所在页底部。
+% 小节标题：写成 \subheading{（一）小节名称}，下一级用 \subsubheading{1. 标题}。
 
 % 二、选题依据
 % 在 references.bib 添加条目，在正文用 \cite{文献键} 引用，文献列表自动排在本节末尾。
@@ -95,10 +103,13 @@
 }
 
 % ==================== 签名 ====================
-% 电子版提交时，可填写签名图片的文件名（建议透明背景的 PNG，需与本文件一并上传），
-% 图片会自动放在对应横线上；留空则保留空白横线，可打印后手写。
+% 电子版可填本地图片路径，例如 signatures/student.png。请勿把签名图片提交到公共仓库。
+% 留空时只显示横线。如需裁剪，请按左、下、右、上填写，默认单位为 bp。
 \newcommand{\studentsignature}{}
+\newcommand{\studenttrim}{}
 \newcommand{\supervisorsignature}{}
+\newcommand{\supervisortrim}{}
 \newcommand{\practicesignature}{}
-% 签名日期，如 {2026 年 11 月 1 日}；留空则显示空白的“年 月 日”。
+\newcommand{\practicetrim}{}
+% 签名日期，如 \signdateformat{2026}{11}{1}；留空则显示空白的“年 月 日”。
 \newcommand{\signdate}{}

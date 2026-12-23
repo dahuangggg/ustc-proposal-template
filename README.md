@@ -48,6 +48,9 @@
 - 段落之间用 `\par` 分隔，每段自动首行缩进两字。
 - 边框高度：`\boxlayout` 默认为 `原表`，按原表留出填写空间，内容少时方框下方留白，适合打印后手写补充；改为 `\newcommand{\boxlayout}{紧凑}` 后，边框贴合内容（最少约三行高），各节依次接排，适合电子版提交。
 - 小节标题：写成 `\subheading{（一）小节名称}`，顶格加粗，不会单独留在页底。
+- 三级标题用 `\subsubheading{1. 研究方法}`，缩进两字、加粗并与下文同页。
+- 分项说明用 `\descriptionitem{目标}{说明文字}`，模板添加冒号，续行与说明文字对齐。
+- 短段落需要完整排在同一页时用 `\keepparagraph{短段落}`。长段落请保持自然分页。
 - 插图（图片文件需一并上传）：
 
   ```latex
@@ -64,7 +67,19 @@
     \begin{table}\caption{研究进度安排}\begin{tabular}{|l|l|}\hline 时间 & 内容\\\hline 2026年1月 & 文献调研\\\hline\end{tabular}\end{table}
     ```
 
-  - 跨页长表格（自动分页，首页显示“表 X　表题”，续页通过 `\contcaption{表题}\\` 自动输出“续表 X　表题”并重复横表头，减少页底大片留白）：
+  - 常用跨页表格只需填写一次表头。下面的三个参数依次是表题、引用标签和表头行。无需引用时把第二个参数写成 `{}`。
+
+    ```latex
+    \begin{reporttable}[4pt]{L{30mm}L{105mm}}
+      \tableheader{研究进度安排}{tab:plan}{阶段 & 任务}
+      第一阶段 & 文献调研 \\ \tablerowrule
+      第二阶段 & 系统设计 \\
+    \end{reporttable}
+    ```
+
+    `L{宽度}` 表示左对齐、自动换行的定宽列，也可以使用标准列类型。可选参数设置列两侧的留白，省略时每侧为 3pt。行高系数为 1.15。续页自动重复表题和列名，延后的插图等表格结束后再排。正文中用 `表~\ref{tab:plan}` 引用。
+
+  - 需要自定义多行表头或表尾时，仍可直接用 `longtable`（自动分页，首页显示“表 X　表题”，续页通过 `\contcaption{表题}\\` 自动输出“续表 X　表题”并重复横表头，减少页底大片留白）：
 
     ```latex
     \begin{longtable}{|l|>{\raggedright\arraybackslash}p{90mm}|}
@@ -83,7 +98,23 @@
 - 公式：已加载 `amsmath`，可使用 `equation`、`align` 等环境和 `\eqref`。
 - 脚注：可直接使用 `\footnote{...}`，脚注内容自然排在引用所在页的底部，边框会自动为脚注让出空间。
 
+### 修订标注
+
+在 `content.tex` 中将 `\showrevisions` 设为 `是`，编译后另存标注版。改回 `否` 再编译即可得到干净版。旧稿未设置该选项时默认关闭。
+
+```latex
+\rev{1}{这里是按第一条意见修改的正文。}
+\revplain{这段文字只标蓝。}
+\subheading{（一）研究方法\revtag{2}}
+```
+
+- `\rev` 将正文标蓝，意见编号放在左侧页边。图题、表题、标题和表格内的编号放在行内。只需行内编号时使用 `\revtag`。
+- 整张长表标蓝时，在表格外用一对花括号限制颜色范围，如 `{\rvon\begin{reporttable}{...} ... \end{reporttable}}`。
+- 行内编号会占用宽度，同一行放多个页边编号可能重叠。提交前请对照两版的换行和分页。
+
 ### 参考文献
+
+条目间距默认为 1.2pt。需要收紧时，可在 `content.tex` 中添加 `\newcommand{\refitemsep}{0.4pt}`。
 
 把文献条目写入 `references.bib`，在第二节“选题依据”的正文中引用，文献列表会按 GB/T 7714-2015 格式自动排在该节末尾：
 
@@ -114,17 +145,21 @@
 
 ### 签名
 
-电子版提交时，可在 `content.tex` 末尾填写签名图片的文件名和签名日期：
+在 `content.tex` 末尾修改已有字段。图片和日期均可留空，模板会保留手写位置。
 
 ```latex
-\newcommand{\studentsignature}{sign_student.png}
-\newcommand{\supervisorsignature}{sign_supervisor.png}
-\newcommand{\practicesignature}{}          % 留空则保留空白横线
-\newcommand{\signdate}{2026 年 11 月 1 日}  % 留空则显示空白的“年 月 日”
+\newcommand{\studentsignature}{signatures/student.png}
+\newcommand{\studenttrim}{5 2 5 2}
+\newcommand{\supervisorsignature}{}
+\newcommand{\supervisortrim}{}
+\newcommand{\practicesignature}{signatures/practice.png}
+\newcommand{\practicetrim}{}
+\newcommand{\signdate}{\signdateformat{2026}{11}{1}}
 ```
 
-- 签名图片会自动缩放到 9mm 高，居中放在对应横线上，不改变签名区的行距。
-- 建议在白纸上签名后扫描或拍照，**去除背景并裁掉四周空白**，保存为透明背景的 PNG，再与 `content.tex` 一并上传。
+- 图片按原比例缩放，最高 9mm，居中放在横线上。裁剪量按左、下、右、上填写，默认单位为 bp。无需裁剪时留空。日期也兼容直接填写的文字。
+- 如果填写的图片路径不存在，编译日志会提示缺失文件，PDF 中只保留横线。请检查最终签名页。
+- 本地签名请放在 Git 已忽略的 `signatures/` 目录。其他目录中的图片和已经跟踪的文件仍可能被提交。使用在线平台时，只将图片上传到自己的项目。
 - 导师签名图片请由导师本人提供或经导师同意后使用。是否接受签名图片请以学院要求为准；不使用图片时，也可导出 PDF 后打印手签再扫描。
 
 ### 特殊字符
@@ -168,7 +203,7 @@
 ## 使用限制
 
 - 单张比一页还高的图、或比边框还宽的表格不会自动缩放，请通过 `width=0.8\linewidth` 等参数自行控制尺寸。
-- 插图（`figure`）和短表格（`table`）不能拆分到两页；短表格或固定位置的插图移到下一页时，前一页可能留白。较长的表格建议改用 `longtable` 并配合 `\contcaption{表题}\\` 自动分页续表。
+- 插图（`figure`）和短表格（`table`）不能拆分到两页；短表格或固定位置的插图移到下一页时，前一页可能留白。较长的表格可用 `reporttable` 或 `longtable` 自动分页续表。
 
 ## 本地编译
 
@@ -198,7 +233,7 @@ tlmgr install biber biblatex biblatex-gb7714-2015 xstring
 sh tests/run.sh
 ```
 
-脚本会编译两份文档：当前的 `content.tex`，以及由 `tests/gen_stress.py` 生成的压力文档（把第二至七节写满长段落、图、表、公式、列表、脚注、长网址和 22 条文献，内容均为虚构）。编译出错、日志中出现模板警告或内容冲出页面时判为失败。结果在 `tests/build/<用例>/main.pdf`，可以打开检查分页效果。需要 `latexmk` 和 Python 3。
+脚本会编译当前的 `content.tex`，再编译压力文档的干净版和标注版。压力文档包含图表、公式、列表、脚注、长网址及虚构文献。脚本检查模板警告、页底溢出、跨页表格和延后插图的顺序，并比较两版页数和关键位置。结果在 `tests/build/<用例>/main.pdf`。需要 `latexmk` 和 Python 3。
 
 本机和 `fonts/` 中都没有宋体、黑体、楷体、Times New Roman 时，脚本会用 TeX Live 自带的 Fandol 和 TeX Gyre Termes 字体顶替，只为让编译通过，版面与正式字体会有出入。推送到 GitHub 后，`.github/workflows/build.yml` 会用这种方式自动运行同一脚本。
 
