@@ -42,3 +42,10 @@ tests/build/
 _minted/
 _minted-*/
 svg-inkscape/
+
+# 本地签名及旧版示例路径
+/signatures/
+/figures/student.png
+/sign_student.png
+/sign_supervisor.png
+/sign_practice.png

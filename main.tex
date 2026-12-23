@@ -544,20 +544,41 @@
 \makeatother
 
 % ==================== 签名区 ====================
-% \signrow{栏目名}{签名图片}：未填图片时为空白横线；填写后图片居中置于横线上方，
+% \signrow[裁剪量]{栏目名}{签名图片}：未填图片时为空白横线；填写后图片居中置于横线上方，
 % 图高 9mm、下沿略低于横线，且不占行高，不改变各行间距。
+\newcommand{\signdateformat}[3]{%
+  \xeCJKsetup{CJKecglue={}}\makebox[42pt]{#1}年\makebox[42pt]{#2}月\makebox[42pt]{#3}日}
+\providecommand{\studenttrim}{}
+\providecommand{\supervisortrim}{}
+\providecommand{\practicetrim}{}
 \newlength{\signlinewidth}
+% 与 graphicx 一样在 \graphicspath 中查找，兼容省略扩展名的旧文件。
+\makeatletter
+\newcommand{\ktIfSignatureExists}[1]{%
+  \let\input@path\Ginput@path
+  \IfFileExists{#1}{\@firstoftwo}{%
+    \let\kt@found\@secondoftwo
+    \@for\kt@ext:=\Gin@extensions\do{%
+      \IfFileExists{#1\kt@ext}{\let\kt@found\@firstoftwo}{}}%
+    \kt@found}}
+\makeatother
 \ExplSyntaxOn
-\NewDocumentCommand{\signrow}{mm}
+\NewDocumentCommand{\signrow}{O{}mm}
   {
-    #1
-    \tl_if_blank:oTF {#2}
+    #2
+    \tl_if_blank:oTF {#3}
       { \hrulefill }
       {
-        \settowidth{\signlinewidth}{#1}
-        \setlength{\signlinewidth}{\dimexpr\linewidth-\signlinewidth\relax}
-        \rlap{\rule{\signlinewidth}{0.4pt}}
-        \makebox[\signlinewidth][c]{\smash{\raisebox{-.5mm}{\includegraphics[height=9mm,width=\dimexpr\signlinewidth-4mm\relax,keepaspectratio]{#2}}}}
+        \ktIfSignatureExists{#3}
+          {
+            \settowidth{\signlinewidth}{#2}
+            \setlength{\signlinewidth}{\dimexpr\linewidth-\signlinewidth\relax}
+            \tl_if_blank:oF {#1} { \exp_args:Nne \setkeys {Gin}{trim=#1,clip} }
+            \rlap{\rule{\signlinewidth}{0.4pt}}
+            \makebox[\signlinewidth][c]{\smash{\raisebox{-.5mm}{%
+              \includegraphics[height=9mm,width=\dimexpr\signlinewidth-4mm\relax,keepaspectratio]{#3}}}}
+          }
+          { \PackageWarningNoLine{kt}{找不到签名图片~#3，已保留空白签名栏}\hrulefill }
       }
   }
 \NewDocumentCommand{\signdatefield}{}
@@ -737,9 +758,9 @@
 % 签名
 \vspace{12mm}
 \hfill\begin{minipage}{90mm}\fontsize{12}{22}\selectfont
-\signrow{研究生本人签名：}{\studentsignature}\\
-\signrow{校内导师（主导师）签名：}{\supervisorsignature}\\
-\signrow{实践导师签名：}{\practicesignature}\\[-13.2pt]
+{\csuse{studentimageoptions}\signrow[\studenttrim]{研究生本人签名：}{\studentsignature}}\\
+{\signrow[\supervisortrim]{校内导师（主导师）签名：}{\supervisorsignature}}\\
+{\csuse{practiceimageoptions}\signrow[\practicetrim]{实践导师签名：}{\practicesignature}}\\[-13.2pt]
 \makebox[\linewidth][r]{\signdatefield}
 \end{minipage}\hspace*{-2.1mm}
 \end{document}
