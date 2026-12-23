@@ -305,6 +305,21 @@
 \newcommand{\tablebottomrule}{\kttablerule{1pt}}
 \AtBeginDocument{\setlength{\LTcapwidth}{\linewidth}}
 
+% 样式只作用于 reporttable，原生 longtable 保留原有设置。
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\providecommand{\reporttablerows}{\renewcommand{\arraystretch}{1.15}}
+\newenvironment{reporttable}[2][3pt]{%
+  \setlength{\tabcolsep}{#1}\reporttablerows
+  \begin{longtable}{#2}%
+}{\end{longtable}}
+\newcommand{\tableheader}[3]{%
+  \caption{#1}\ifstrempty{#2}{}{\label{#2}}\\
+  \tabletoprule #3\\\tableheadrule\endfirsthead
+  \contcaption{#1}\\
+  \tabletoprule #3\\\tableheadrule\endhead
+  \tablebottomrule\endfoot
+  \tablebottomrule\endlastfoot}
+
 \interfootnotelinepenalty=10000
 \long\def\@makefntext#1{\parindent\z@\hangindent1.5em\noindent\hb@xt@1.5em{\@makefnmark\hss}\fontsize{9}{10.2}\selectfont #1}
 % 记录每页脚注横线的精确纵坐标，以便边框底边为脚注留出清晰间距。
@@ -320,8 +335,14 @@
   \fi
   \kt@orig@footnoterule}
 % \subheading{标题}：边框内的小节标题，顶格加粗，不与下文分页。
-\newcommand{\subheading}[1]{\par\noindent\textbf{#1}\par\nopagebreak}
-% 覆盖正文框内的 figure / table 为原地不浮动盒子。
+\newcommand{\subheading}[1]{\par\noindent\textbf{\let\kt@revmargin\kt@revinline#1}\par\nopagebreak}
+\providecommand{\subsubheading}[1]{\par\smallskip\textbf{\let\kt@revmargin\kt@revinline#1}\par\nopagebreak}
+\newcommand{\descriptionitem}[2]{%
+  \par\smallskip\settowidth{\hangindent}{#1}%
+  \advance\hangindent by \dimexpr\parindent+1em\relax
+  #1：#2\par}
+\newcommand{\keepparagraph}[1]{\par{\interlinepenalty=10000 #1\par}}
+% 插图允许后移，使用 [H] 时固定位置。
 \def\kt@figH{H}
 % 记录各标签在正文中首次被引用的页码，以及图号与标签的对应，写入 .aux 供下一遍编译使用。
 \newcommand{\kt@firstref}[2]{\ifcsname kt@firstref@#1\endcsname\else\expandafter\gdef\csname kt@firstref@#1\endcsname{#2}\fi}
