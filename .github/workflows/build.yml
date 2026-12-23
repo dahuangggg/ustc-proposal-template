@@ -5,10 +5,13 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
-    container: texlive/texlive:latest
+    # 沿用 2026-12-01 主分支通过编译的镜像，避免 TeX Live 滚动更新影响排版。
+    container: texlive/texlive@sha256:ce355cafd3d8680c7534aee5a55c7218de64570b03dba5ae80f63183cf041999
     steps:
       - uses: actions/checkout@v4
       - name: 编译空白模板和压力文档
+        env:
+          KT_TEST_SUBSTITUTE: "1"
         run: sh tests/run.sh
       - uses: actions/upload-artifact@v4
         if: always()
