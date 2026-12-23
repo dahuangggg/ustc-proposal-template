@@ -15,7 +15,12 @@ link_font() { # 目标文件名 顶替字体
     ln -sf "$root/fonts/$1" "$dir/fonts/$1"
   else
     sub=$(kpsewhich "$2" || true)
-    if [ -n "$sub" ]; then ln -sf "$sub" "$dir/fonts/$1"; fi
+    if [ -n "$sub" ]; then
+      # 保留 OTF 原始扩展名，避免 XeTeX 把替代字体当作 TTC 字体集合加载。
+      ln -sf "$sub" "$dir/fonts/$2"
+      sed "s/$1/$2/g" "$dir/main.tex" > "$dir/main.tex.tmp"
+      mv "$dir/main.tex.tmp" "$dir/main.tex"
+    fi
   fi
 }
 
@@ -26,6 +31,11 @@ prepare() { # 用例名
   if [ -d "$root/figures" ]; then ln -sfn "$root/figures" "$dir/figures"; fi
   if [ -d "$root/signatures" ]; then ln -sfn "$root/signatures" "$dir/signatures"; fi
   ln -sf "$root/fonts/STXINGKA.ttf" "$dir/fonts/STXINGKA.ttf"
+  if [ -n "${KT_TEST_SUBSTITUTE:-}" ]; then
+    # 显式测试替代字体时跳过系统字体探测，仅修改测试目录中的副本。
+    sed -E 's/\\IfFontExistsTF\{(Times New Roman|SimSun|SimHei|KaiTi)\}/\\csname @secondoftwo\\endcsname/g' "$dir/main.tex" > "$dir/main.tex.tmp"
+    mv "$dir/main.tex.tmp" "$dir/main.tex"
+  fi
   link_font Simsun.ttc FandolSong-Regular.otf
   link_font SimHei.ttf FandolHei-Regular.otf
   link_font Kaiti.ttf FandolKai-Regular.otf
