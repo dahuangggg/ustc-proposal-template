@@ -51,7 +51,22 @@ def longtable(rows, caption):
 EQ = r"\begin{equation}p(y\mid x)=\frac{\exp\left(f_\theta(x,y)/\tau\right)}{\sum_{y'}\exp\left(f_\theta(x,y')/\tau\right)}\end{equation}"
 
 S2 = TAG + "\n  \\par\n  " + paras(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 4, 6, 7, 8, 9)
-S3 = TAG + "\n  \\par\n  " + paras(8)
+# 让插图在长表前放不下，检查续表是否连续、图是否排到了最后一行之后。
+S3 = TAG + r"""
+  \par\subsubheading{1. \rev{1}{分页测试}}
+  \descriptionitem{目标}{\rev{2}{验证跨页表头与浮动图的先后顺序。}}
+  \keepparagraph{\revplain{这段简短说明应完整排在同一页。}}
+  \par\noindent\rule{0pt}{85mm}正文占位。\par
+  \begin{figure}\rule{0pt}{135mm}\caption{延后插图\revtag{3}}\label{fig:deferred}\end{figure}
+  {\rvon
+  \begin{reporttable}[4pt]{L{30mm}L{90mm}}
+    \tableheader{连续排版测试}{tab:continued}{编号 & 内容}
+    1 & \rev{4}{首行内容} \\ \tablerowrule
+""" + "".join(rf"    {i} & 测试行 \\" + "\n" for i in range(2, 50)) + r"""
+    50 & 表格末行\label{row:last} \\
+  \end{reporttable}}
+  表后文字恢复黑色。\par
+"""
 
 S4 = "\n  \\par\n  ".join([
     TAG,

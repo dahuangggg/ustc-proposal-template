@@ -1,5 +1,5 @@
 #!/bin/sh
-# 回归测试：分别用仓库里的 content.tex（blank）和自动生成的压力文档（stress）编译 main.tex。
+# 回归测试：分别用仓库里的 content.tex（blank）及压力文档的干净版和标注版编译 main.tex。
 # 用法：sh tests/run.sh        编译结果在 tests/build/<用例>/main.pdf
 # 编译出错、日志中出现模板警告（Package kt Warning）或内容冲出页面（Overfull \vbox）时判为失败。
 # 本机和 fonts/ 都没有宋体、黑体、楷体、Times New Roman 时，用 TeX Live 自带的 Fandol 和
@@ -24,6 +24,7 @@ prepare() { # 用例名
   mkdir -p "$dir/fonts"
   cp "$root/main.tex" "$root/.latexmkrc" "$dir/"
   if [ -d "$root/figures" ]; then ln -sfn "$root/figures" "$dir/figures"; fi
+  if [ -d "$root/signatures" ]; then ln -sfn "$root/signatures" "$dir/signatures"; fi
   ln -sf "$root/fonts/STXINGKA.ttf" "$dir/fonts/STXINGKA.ttf"
   link_font Simsun.ttc FandolSong-Regular.otf
   link_font SimHei.ttf FandolHei-Regular.otf
@@ -55,6 +56,31 @@ compile blank
 
 prepare stress
 python3 "$root/tests/gen_stress.py" "$root" "$build/stress"
+printf '\n%s\n' '\providecommand{\showrevisions}{}\renewcommand{\showrevisions}{否}' >> "$build/stress/content.tex"
 compile stress
+
+prepare marked
+cp "$build/stress/content.tex" "$build/stress/references.bib" "$build/marked/"
+printf '%s\n' '\renewcommand{\showrevisions}{是}' >> "$build/marked/content.tex"
+compile marked
+
+if [ "$status" = 0 ]; then
+  python3 - "$build" <<'CHECK'
+import re
+import sys
+from pathlib import Path
+
+def positions(case):
+    path = Path(sys.argv[1], case)
+    aux = (path / "main.aux").read_text()
+    labels = dict(re.findall(r"\\newlabel\{([^}]+)\}\{\{[^}]*\}\{(\d+)\}", aux))
+    first, last, figure = (int(labels[k]) for k in ("tab:continued", "row:last", "fig:deferred"))
+    assert first < last <= figure, (case, first, last, figure)
+    pages = re.search(r"Output written on .*?\((\d+) pages", (path / "main.log").read_text()).group(1)
+    return first, last, figure, pages
+
+assert positions("stress") == positions("marked"), "修订标注改变了测试文档的分页"
+CHECK
+fi
 
 exit $status
