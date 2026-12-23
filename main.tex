@@ -15,7 +15,6 @@
 \newcommand{\flowbodyfont}{\fontsize{10.5}{11.85}\selectfont}
 % 文献列表默认用 12pt，这里改成与边框内正文相同的字号和行距，并收紧条目间距。
 \renewcommand*{\bibfont}{\flowbodyfont}
-\setlength{\bibitemsep}{1.2pt}
 % 页码范围不在连字符处拆行。
 \DeclareFieldFormat*{pages}{\mbox{#1}}
 \defbibheading{proposalreferences}[\refname]{\par\medskip\noindent\textbf{#1}\par}
@@ -60,6 +59,39 @@
 
 % 基本信息和报告正文请在 content.tex 中填写。
 \input{content}
+\providecommand{\refitemsep}{1.2pt}
+\setlength{\bibitemsep}{\refitemsep}
+% 修订标注：content.tex 中 \showrevisions 填“是”时，\rev{意见号}{文字} 把文字排成蓝色（正文段落标签排在左侧页边，
+% 图题、表题与表格单元格内为行内【意见N】标签），\revtag{意见号} 只加行内标签，\rvon 把其后的内容（如整张表）排成蓝色，
+% \revplain{文字} 只把文字排成蓝色而不加标签；填“否”时均不起作用。
+\providecommand{\showrevisions}{否}
+\definecolor{revcolor}{RGB}{0,70,200}
+\definecolor{revtagcolor}{RGB}{200,30,30}
+\newif\ifktrev
+\ifdefstring{\showrevisions}{是}{\ktrevtrue}{\ktrevfalse}
+\makeatletter
+% 行内标签占用宽度，较长的标题或单元格可能换行。
+\newcommand{\kt@revinline}[1]{\leavevmode{\normalfont\sffamily\bfseries\fontsize{8}{8}\selectfont\color{revtagcolor}【意见#1】}}
+% 页边标签：正文段落里的标签排在所在行左侧的页边，不占正文宽度，标注版与干净版的分页因此相同。
+\newcommand{\kt@revmargin}[1]{\leavevmode\vadjust{\vbox to\z@{\vss\hbox to\z@{\hss{\normalfont\sffamily\bfseries\fontsize{6}{6}\selectfont\color{revtagcolor}意见#1}\hskip 3mm}\kern 2.2pt}}}
+\def\kt@LTname{longtable}
+\DeclareRobustCommand{\revtag}[1]{\ifktrev\kt@revinline{#1}\fi}
+% 整表标蓝：恢复颜色的标记排在表后间距之前，表后间距仍是最后一项，节末的 \removelastskip 才能照常去掉它。
+\newcommand{\kt@LTpostskip}{\addvspace{\medskipamount}}
+\DeclareRobustCommand{\rvon}{\ifktrev\color{revcolor}\LTpost\z@\aftergroup\kt@LTpostskip\fi}
+\DeclareRobustCommand{\rev}{\ifktrev\expandafter\kt@rev\else\expandafter\@secondoftwo\fi}
+\newcommand{\kt@rev}[2]{%
+  \@tempswatrue
+  \ifx\@captype\@undefined\else\@tempswafalse\fi
+  \ifx\@currenvir\kt@LTname\@tempswafalse\fi
+  \if@tempswa\kt@revmargin{#1}\else\kt@revinline{#1}\fi
+  \begingroup\color{revcolor}#2\futurelet\kt@next\kt@revclose}
+% 无标签标蓝：仅把文字排成蓝色，不输出意见号标签；段首用 \leavevmode 进入水平模式，避免在垂直模式插入颜色节点影响分页。
+\DeclareRobustCommand{\revplain}{\ifktrev\expandafter\kt@revplain\else\expandafter\@firstofone\fi}
+\newcommand{\kt@revplain}[1]{\leavevmode\begingroup\color{revcolor}#1\futurelet\kt@next\kt@revclose}
+% 标注文字在段末结束时，先去掉句末标点后的间距再恢复颜色，避免恢复颜色的标记单独落到下一行、多出一个空行。
+\newcommand{\kt@revclose}{\ifhmode\ifx\kt@next\par\unskip\else\ifx\kt@next\item\unskip\else\ifx\kt@next\end\unskip\fi\fi\fi\fi\endgroup}
+\makeatother
 \providecommand{\secondsupervisor}{}
 \providecommand{\boxlayout}{原表}% 旧版 content.tex 没有这一项时按原表留白
 \newif\ifcoversecondsupervisor
@@ -477,7 +509,7 @@
                 \ifdim\flowtmpa>\flowtmpb
                   \put(16mm,\dimexpr\flowtmpb-\paperheight\relax){%
                     \begin{tikzpicture}[overlay]
-                      \draw[ktrule] (0,0) rectangle (152.03mm,\dimexpr\flowtmpa-\flowtmpb\relax);
+                      \draw[ktrule,black] (0,0) rectangle (152.03mm,\dimexpr\flowtmpa-\flowtmpb\relax);
                     \end{tikzpicture}}%
                 \fi
               \fi
