@@ -236,7 +236,7 @@
   \PackageWarningNoLine{kt}{无法识别的边框模式“\boxlayout”，可选项为：原表、紧凑；已按原表排版}}}}
 
 % 边框内图表排版：
-% - 普通 figure、短 table 原地排版（不浮动），避免图表漂出所在章节边框；
+% - 普通 figure 可在本节内后移，短 table 原地整体排版；
 % - 跨页长表使用 longtable，配合 \contcaption{表题}\\ 在续页自动输出“续表 X　表题”与重复横表头。
 \makeatletter
 % 图表标题按中文习惯排为“图 1　标题”“表 1　标题”，不用冒号。
@@ -256,14 +256,8 @@
 % 改回与 \vsize 一致，并在表内换页后恢复为整页高度（减去表尾）。
 \let\kt@LT@start\LT@start
 \def\LT@start{\kt@LT@start\global\@colroom\vsize}
-% 表内换页时 longtable 不会处理被推迟的浮动图，图要等到表格结束才能排出。这里在换页后按标准流程
-% 把推迟的图排到新一页顶部（续表表头之上），再从可用高度中扣除表尾。图下至少留出四分之一页给
-% 续表表头和表行，留不出时这张图等表格结束后再排。
-\newcommand{\kt@LT@newpage}{%
-  \global\@mparbottom\z@\global\@textfloatsheight\z@
-  \begingroup\def\textfraction{0.25}\@floatplacement\@startcolumn
-  \@whilesw\if@fcolmade\fi{\@opcol\@startcolumn}\endgroup
-  \ifvoid\LT@foot\else\global\advance\@colroom-\ht\LT@foot\fi}
+% 续表优先：表格跨页时，被推迟的浮动图不排到续表页顶部，等表格结束后再排，图不打断续表。
+\newcommand{\kt@LT@newpage}{\global\@colroom\@colht\ifvoid\LT@foot\else\global\advance\@colroom-\ht\LT@foot\fi}
 \patchcmd{\LT@output}{\@outputpage\global\vsize\@colroom}{\@outputpage\kt@LT@newpage\global\vsize\@colroom}{}{\PackageWarningNoLine{kt}{longtable page-break patch failed}}
 \patchcmd{\LT@output}{\@outputpage\global\vsize\@colroom}{\@outputpage\kt@LT@newpage\global\vsize\@colroom}{}{}
 \setlength{\LTpre}{\medskipamount}
